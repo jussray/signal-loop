@@ -51,6 +51,12 @@ public repo → commits read server-side (verified receipt: repo + 40-char SHA +
             → human approve / reject / edit (edits re-run firewall; proof link must survive)
 ```
 
+## Buffer and FCR delivery
+
+SignalLoop prepares evidence-bound social content and emits a deterministic, fingerprinted, **non-authorizing** handoff after its own human review. Founder Control Room independently validates the handoff, obtains its own publishing authority, and publishes directly through its governed Buffer adapter. FCR does not depend on SignalLoop to originate or publish its own content.
+
+SignalLoop never stores Buffer credentials and never publishes directly. Its MCP remains read-only. See [Buffer delivery boundary](docs/buffer-delivery-boundary.md) and [Buffer handoff contract](src/core/buffer-handoff.ts).
+
 ## Plans (enforced server-side)
 
 | | Free | Pro |
@@ -80,7 +86,7 @@ tests/         node:test unit + integration      e2e/   Playwright full-flow pro
 
 ```bash
 npm run dev          # http://localhost:8787  (in-memory DB; DB_FILE=./dev.sqlite to persist)
-npm test             # 15 unit + integration tests
+npm test             # unit + integration tests, including Buffer handoff contract
 npm run typecheck    # needs: npm i
 npm run e2e          # needs: npm i && npx playwright install chromium
 ```
