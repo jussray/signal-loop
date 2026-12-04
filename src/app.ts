@@ -9,6 +9,7 @@ import { buildFiveW1H, draftFor, signalScore, type VerifiedCommit } from './core
 import { runFirewall, redactSensitive, sourceSensitiveViolations } from './core/firewall.ts';
 import { evaluateSignal } from './core/policy.ts';
 import * as V from './views.ts';
+import { createBufferReviewHandoff } from './core/buffer-handoff.ts';
 
 const SESSION_DAYS = 30;
 const LOGIN_WINDOW_MIN = 15;
@@ -338,6 +339,70 @@ async function signalAction(req: Request, env: Env, user: User, id: string, acti
   return html(V.notFound(user), 404);
 }
 
+
+async function bufferReviewHandoff(env: Env, user: User, id: string): Promise<Response> {
+  const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+  const s = await env.DB.prepare(
+    `SELECT s.id, s.channel, s.draft, s.commit_sha, s.commit_url, s.five_w1h, s.decision, s.status,
+            r.full_name, r.never_claim, r.never_expose
+     FROM signals s JOIN repos r ON r.id = s.repo_id AND r.user_id = s.user_id
+     WHERE s.id = ? AND s.user_id = ?`,
+  ).bind(id, user.id).first<Record<string, string>>();
+  if (!s) return Response.json({ error: 'signal not found' }, { status: 404, headers });
+  if (s.status !== 'approved' || s.decision === 'blocked') {
+    return Response.json({ error: 'signal must be approved before handoff', publication: 'not-authorized' }, { status: 409, headers });
+  }
+
+  const channel = s.channel as Channel;
+  if (!(CHANNELS as readonly string[]).includes(channel) || !user.plan.channels.includes(channel)) {
+    return Response.json({ error: 'channel is not authorized by the current plan', publication: 'not-authorized' }, { status: 409, headers });
+  }
+
+  let commit: VerifiedCommit;
+  try {
+    commit = await getCommit(env, s.full_name!, s.commit_sha!);
+  } catch {
+    return Response.json({ error: 'source proof could not be revalidated', publication: 'not-authorized' }, { status: 503, headers });
+  }
+  if (commit.sha !== s.commit_sha || commit.url !== s.commit_url || commit.repository !== s.full_name) {
+    return Response.json({ error: 'source proof no longer matches the approved signal', publication: 'not-authorized' }, { status: 409, headers });
+  }
+
+  const firewallViolations = runFirewall(s.draft!, channel, {
+    neverClaim: JSON.parse(s.never_claim || '[]'),
+    neverExpose: JSON.parse(s.never_expose || '[]'),
+  });
+  if (!s.draft!.includes(commit.url)) firewallViolations.push('draft must keep the exact proof link');
+  const checked = evaluateSignal(
+    {
+      repository: commit.repository,
+      channel,
+      proofUrl: commit.url,
+      sourceCommitSha: commit.sha,
+      fiveW1h: JSON.parse(s.five_w1h!),
+      evidenceReceipt: { verified: true, provider: 'github', repository: commit.repository,
+        sourceCommitSha: commit.sha, proofUrl: commit.url },
+    },
+    { connectedRepositories: await connectedRepos(env, user), grant: null, firewallViolations },
+  );
+  if (checked.decision === 'blocked') {
+    return Response.json({ error: 'current evidence or firewall policy blocks this handoff', publication: 'not-authorized' }, { status: 409, headers });
+  }
+
+  const handoff = await createBufferReviewHandoff({
+    signalId: s.id,
+    status: 'approved',
+    decision: checked.decision,
+    repository: commit.repository,
+    sourceCommitSha: commit.sha,
+    proofUrl: commit.url,
+    channel,
+    text: s.draft!,
+    firewallViolations,
+  });
+  return Response.json(handoff, { status: 200, headers });
+}
+
 // ---------- router ----------
 
 export async function handle(req: Request, env: Env): Promise<Response> {
@@ -370,6 +435,8 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     if (!user) return redirect('/login');
     if (path === '/app' && method === 'GET') return dashboard(url, env, user);
     if (path === '/app/repos' && method === 'POST') return addRepo(req, env, user);
+    const handoffMatch = path.match(/^\\/app\\/signals\\/([0-9a-f-]{36})\\/handoff$/);
+    if (handoffMatch && method === 'GET') return bufferReviewHandoff(env, user, handoffMatch[1]!);
     if (path === '/app/upgrade' && method === 'POST') {
       await env.DB.prepare('INSERT OR IGNORE INTO waitlist (user_id, plan, created_at) VALUES (?, ?, ?)').bind(user.id, 'pro', nowIso()).run();
       return redirect('/app?ok=waitlist');
