@@ -368,10 +368,16 @@ async function bufferReviewHandoff(env: Env, user: User, id: string): Promise<Re
     return Response.json({ error: 'source proof no longer matches the approved signal', publication: 'not-authorized' }, { status: 409, headers });
   }
 
-  const firewallViolations = runFirewall(s.draft!, channel, {
-    neverClaim: JSON.parse(s.never_claim || '[]'),
-    neverExpose: JSON.parse(s.never_expose || '[]'),
-  });
+  const repoRules = {
+    neverClaim: JSON.parse(s.never_claim || '[]') as string[],
+    neverExpose: JSON.parse(s.never_expose || '[]') as string[],
+  };
+  const firewallViolations = [
+    ...runFirewall(s.draft!, channel, repoRules),
+    ...sourceSensitiveViolations(commit.message),
+    ...runFirewall(commit.message, 'linkedin', { neverClaim: [], neverExpose: repoRules.neverExpose })
+      .filter((violation) => violation === 'never-expose term present'),
+  ];
   if (!s.draft!.includes(commit.url)) firewallViolations.push('draft must keep the exact proof link');
   const checked = evaluateSignal(
     {
