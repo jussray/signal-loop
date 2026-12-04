@@ -143,12 +143,26 @@ test('freemium loop: connect repo, limits, generate, firewall, approve, isolatio
 
   assert.equal((await c.req('POST', `/app/signals/${clean.id}/approve`)).res.headers.get('Location'), '/app?ok=approved');
   assert.equal((await env.DB.prepare('SELECT status FROM signals WHERE id = ?').bind(clean.id).first<any>()).status, 'approved');
+  const handoffResponse = await c.req('GET', `/app/signals/${clean.id}/handoff`);
+  assert.equal(handoffResponse.res.status, 200);
+  assert.equal(handoffResponse.res.headers.get('Cache-Control'), 'no-store');
+  const handoff = JSON.parse(handoffResponse.text);
+  assert.equal(handoff.contract, 'signalloop/fcr-buffer-review-handoff@v1');
+  assert.equal(handoff.authority, 'fcr-reapproval-required');
+  assert.equal(handoff.publication, 'not-authorized');
+  assert.equal(handoff.sourceCommitSha, 'a'.repeat(40));
+  assert.equal(handoff.proofUrl, 'https://github.com/acme/rocket/commit/' + 'a'.repeat(40));
+  assert.equal(handoff.contentFingerprint.length, 64);
+  assert.equal('apiKey' in handoff, false);
+  assert.equal((await c.req('GET', `/app/signals/${secret.id}/handoff`)).res.status, 409);
+
 
   // Tenant isolation: another user cannot see or act on these.
   const other = new Client(env);
   await other.req('POST', '/signup', { email: 'other@example.com', password: 'longenough1' });
   assert.equal((await other.req('GET', repoPath)).res.status, 404);
   assert.equal((await other.req('POST', `/app/signals/${clean.id}/reject`)).res.status, 404);
+  assert.equal((await other.req('GET', `/app/signals/${clean.id}/handoff`)).res.status, 404);
 
   // Usage meter + waitlist.
   assert.match((await c.req('GET', '/app?status=all')).text, /4 \/ 30/);
