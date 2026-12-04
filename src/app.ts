@@ -435,7 +435,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     if (!user) return redirect('/login');
     if (path === '/app' && method === 'GET') return dashboard(url, env, user);
     if (path === '/app/repos' && method === 'POST') return addRepo(req, env, user);
-    const handoffMatch = path.match(/^\\/app\\/signals\\/([0-9a-f-]{36})\\/handoff$/);
+    const handoffMatch = path.match(/^\/app\/signals\/([0-9a-f-]{36})\/handoff$/);
     if (handoffMatch && method === 'GET') return bufferReviewHandoff(env, user, handoffMatch[1]!);
     if (path === '/app/upgrade' && method === 'POST') {
       await env.DB.prepare('INSERT OR IGNORE INTO waitlist (user_id, plan, created_at) VALUES (?, ?, ?)').bind(user.id, 'pro', nowIso()).run();
