@@ -349,7 +349,7 @@ async function bufferReviewHandoff(env: Env, user: User, id: string): Promise<Re
      FROM signals s JOIN repos r ON r.id = s.repo_id AND r.user_id = s.user_id
      WHERE s.id = ? AND s.user_id = ?`,
   ).bind(id, user.id).first<Record<string, string>>();
-  if (!s) return Response.json({ error: 'signal not found' }, { status: 404, headers });
+  if (!s || typeof s.id !== 'string' || s.id !== id) return Response.json({ error: 'signal not found' }, { status: 404, headers });
   if (s.status !== 'approved' || s.decision === 'blocked') {
     return Response.json({ error: 'signal must be approved before handoff', publication: 'not-authorized' }, { status: 409, headers });
   }
@@ -402,7 +402,7 @@ async function bufferReviewHandoff(env: Env, user: User, id: string): Promise<Re
   }
 
   const handoff = await createBufferReviewHandoff({
-    signalId: s.id,
+    signalId: id,
     status: 'approved',
     decision: checked.decision,
     repository,
