@@ -365,7 +365,12 @@ async function bufferReviewHandoff(env: Env, user: User, id: string): Promise<Re
   } catch {
     return Response.json({ error: 'source proof could not be revalidated', publication: 'not-authorized' }, { status: 503, headers });
   }
-  if (commit.sha !== s.commit_sha || commit.url !== s.commit_url || commit.repository !== s.full_name) {
+  const sourceCommitSha = commit.sha;
+  const proofUrl = commit.url;
+  const repository = commit.repository;
+  if (typeof sourceCommitSha !== 'string' || sourceCommitSha !== s.commit_sha ||
+      typeof proofUrl !== 'string' || proofUrl !== s.commit_url ||
+      typeof repository !== 'string' || repository !== s.full_name) {
     return Response.json({ error: 'source proof no longer matches the approved signal', publication: 'not-authorized' }, { status: 409, headers });
   }
 
@@ -379,16 +384,16 @@ async function bufferReviewHandoff(env: Env, user: User, id: string): Promise<Re
     ...runFirewall(commit.message, 'linkedin', { neverClaim: [], neverExpose: repoRules.neverExpose })
       .filter((violation) => violation === 'never-expose term present'),
   ];
-  if (!s.draft!.includes(commit.url)) firewallViolations.push('draft must keep the exact proof link');
+  if (!s.draft!.includes(proofUrl)) firewallViolations.push('draft must keep the exact proof link');
   const checked = evaluateSignal(
     {
-      repository: commit.repository,
+      repository,
       channel,
-      proofUrl: commit.url,
-      sourceCommitSha: commit.sha,
+      proofUrl,
+      sourceCommitSha,
       fiveW1h: JSON.parse(s.five_w1h!),
-      evidenceReceipt: { verified: true, provider: 'github', repository: commit.repository,
-        sourceCommitSha: commit.sha, proofUrl: commit.url },
+      evidenceReceipt: { verified: true, provider: 'github', repository,
+        sourceCommitSha, proofUrl },
     },
     { connectedRepositories: await connectedRepos(env, user), grant: null, firewallViolations },
   );
@@ -400,9 +405,9 @@ async function bufferReviewHandoff(env: Env, user: User, id: string): Promise<Re
     signalId: s.id,
     status: 'approved',
     decision: checked.decision,
-    repository: commit.repository,
-    sourceCommitSha: commit.sha,
-    proofUrl: commit.url,
+    repository,
+    sourceCommitSha,
+    proofUrl,
     channel,
     text: s.draft!,
     firewallViolations,
