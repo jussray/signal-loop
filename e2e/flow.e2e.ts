@@ -30,7 +30,7 @@ const gh = createServer((req, res) => {
 }).listen(GH_PORT);
 
 const app = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', join(root, 'dev/server.ts')], {
-  env: { ...process.env, PORT: String(APP_PORT), GITHUB_API_BASE: `http://localhost:${GH_PORT}`, DB_FILE: ':memory:' },
+  env: { ...process.env, PORT: String(APP_PORT), GITHUB_API_BASE: `http://localhost:${GH_PORT}`, DB_FILE: ':memory:', FCR_HANDOFF_URL: 'https://fcr.test/ingest/signalloop-handoffs', FCR_HANDOFF_TOKEN: 'playwright-only-token-'.padEnd(48, 'x') },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 app.on('exit', (code) => { if (code) { console.error(`app exited ${code}`); gh.close(); process.exit(1); } });
@@ -140,8 +140,10 @@ try {
   await page.waitForURL(APP + '/app?ok=approved');
   await page.goto(APP + '/app?status=approved');
   assert.equal(await page.locator('article.signal.approved').count(), 1);
+  assert.equal(await page.locator('form[data-testid="fcr-handoff"]').count(), 1);
+  assert.equal(await page.locator('form[data-testid="fcr-handoff"] button').innerText(), 'Send to FCR review');
   await page.screenshot({ path: join(out, '05-approved.png'), fullPage: true });
-  step('approve → appears under Approved');
+  step('approve → appears under Approved with configured FCR review-only handoff action');
 
   await page.click('button:has-text("Log out")');
   await page.waitForURL(APP + '/');
