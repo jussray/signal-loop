@@ -152,6 +152,7 @@ async function dashboard(url: URL, env: Env, user: User): Promise<Response> {
   const ok = url.searchParams.get('ok') === 'welcome' ? 'Account created. Connect a public repo to start.' : msg(url, 'ok');
   return html(V.dashboard({
     user, repos, signals: displaySignals, usedThisMonth: await usedThisMonth(env, user.id), onWaitlist: !!wl, filter: status, ok, err: msg(url, 'err'),
+    fcrHandoffConfigured: Boolean(env.FCR_HANDOFF_URL?.trim() && (env.FCR_HANDOFF_TOKEN?.trim().length ?? 0) >= 32),
   }));
 }
 
@@ -409,6 +410,81 @@ async function bufferReviewHandoff(env: Env, user: User, id: string): Promise<Re
   return Response.json(handoff, { status: 200, headers });
 }
 
+
+async function submitBufferReviewHandoff(env: Env, user: User, id: string): Promise<Response> {
+  const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+  const endpoint = env.FCR_HANDOFF_URL?.trim() ?? '';
+  const token = env.FCR_HANDOFF_TOKEN?.trim() ?? '';
+  if (!endpoint || token.length < 32) {
+    return Response.json({ error: 'FCR review intake is not configured', publication: 'not-authorized' }, { status: 503, headers });
+  }
+
+  let target: URL;
+  try {
+    target = new URL(endpoint);
+    if (target.protocol !== 'https:' || target.username || target.password || target.search || target.hash) {
+      throw new Error('invalid FCR endpoint');
+    }
+  } catch {
+    return Response.json({ error: 'FCR review intake endpoint is invalid', publication: 'not-authorized' }, { status: 503, headers });
+  }
+
+  const handoffResponse = await bufferReviewHandoff(env, user, id);
+  if (!handoffResponse.ok) return handoffResponse;
+  const handoff = await handoffResponse.json();
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(target.toString(), {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(handoff),
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    return Response.json({ error: 'FCR review intake could not be reached', publication: 'not-authorized' }, { status: 502, headers });
+  }
+
+  let receipt: Record<string, unknown>;
+  try {
+    const parsed: unknown = await upstream.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('invalid response');
+    receipt = parsed as Record<string, unknown>;
+  } catch {
+    return Response.json({ error: 'FCR returned an invalid review receipt', publication: 'not-authorized' }, { status: 502, headers });
+  }
+
+  if (!upstream.ok ||
+      receipt.accepted !== true ||
+      receipt.reviewQueueStatus !== 'DRAFT' ||
+      receipt.providerWriteOccurred !== false ||
+      receipt.publication !== 'not-authorized' ||
+      typeof receipt.id !== 'string') {
+    return Response.json(
+      { error: 'FCR did not accept the review handoff', publication: 'not-authorized' },
+      { status: upstream.status === 409 ? 409 : 502, headers },
+    );
+  }
+
+  const duplicate = receipt.duplicate === true;
+  return Response.json({
+    contract: 'signalloop/fcr-buffer-review-handoff@v1',
+    accepted: true,
+    duplicate,
+    fcrHandoffId: receipt.id,
+    reviewQueueStatus: 'DRAFT',
+    accountSelectionRequired: true,
+    founderApprovalRequired: true,
+    providerWriteOccurred: false,
+    publication: 'not-authorized',
+  }, { status: duplicate ? 200 : 201, headers });
+}
+
 // ---------- router ----------
 
 export async function handle(req: Request, env: Env): Promise<Response> {
@@ -443,6 +519,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     if (path === '/app/repos' && method === 'POST') return addRepo(req, env, user);
     const handoffMatch = path.match(/^\/app\/signals\/([0-9a-f-]{36})\/handoff$/);
     if (handoffMatch && method === 'GET') return bufferReviewHandoff(env, user, handoffMatch[1]!);
+    if (handoffMatch && method === 'POST') return submitBufferReviewHandoff(env, user, handoffMatch[1]!);
     if (path === '/app/upgrade' && method === 'POST') {
       await env.DB.prepare('INSERT OR IGNORE INTO waitlist (user_id, plan, created_at) VALUES (?, ?, ?)').bind(user.id, 'pro', nowIso()).run();
       return redirect('/app?ok=waitlist');
