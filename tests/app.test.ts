@@ -21,7 +21,7 @@ before(() => {
 });
 
 function makeEnv() {
-  return { DB: createD1(':memory:', join(root, 'migrations')), GITHUB_API_BASE: 'http://gh.test' };
+  return { DB: createD1(':memory:', join(root, 'migrations')), GITHUB_API_BASE: 'http://gh.test', FCR_HANDOFF_URL: undefined as string | undefined, FCR_HANDOFF_TOKEN: undefined as string | undefined };
 }
 
 class Client {
@@ -155,6 +155,44 @@ test('freemium loop: connect repo, limits, generate, firewall, approve, isolatio
   assert.equal(handoff.contentFingerprint.length, 64);
   assert.equal('apiKey' in handoff, false);
   assert.equal((await c.req('GET', `/app/signals/${secret.id}/handoff`)).res.status, 409);
+  assert.equal((await c.req('POST', '/app/signals/' + clean.id + '/handoff')).res.status, 503);
+  assert.doesNotMatch((await c.req('GET', '/app?status=approved')).text, /Send to FCR review/);
+  env.FCR_HANDOFF_URL = 'https://fcr.test/ingest/signalloop-handoffs';
+  env.FCR_HANDOFF_TOKEN = 'f'.repeat(48);
+  assert.match((await c.req('GET', '/app?status=approved')).text, /Send to FCR review/);
+
+  const priorFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const target = new URL(String(input instanceof Request ? input.url : input));
+    if (target.host === 'fcr.test') {
+      assert.equal(init?.method, 'POST');
+      assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer ' + 'f'.repeat(48));
+      assert.equal(new Headers(init?.headers).get('Content-Type'), 'application/json');
+      const payload = JSON.parse(String(init?.body));
+      assert.equal(payload.contract, 'signalloop/fcr-buffer-review-handoff@v1');
+      assert.equal(payload.authority, 'fcr-reapproval-required');
+      assert.equal(payload.publication, 'not-authorized');
+      assert.equal(payload.signalId, clean.id);
+      return new Response(JSON.stringify({
+        accepted: true, duplicate: false, id: 'signalloop-' + clean.id,
+        reviewQueueStatus: 'DRAFT', providerWriteOccurred: false, publication: 'not-authorized',
+      }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+    }
+    return priorFetch(input as any, init as any);
+  }) as typeof fetch;
+  try {
+    const submitted = await c.req('POST', '/app/signals/' + clean.id + '/handoff');
+    assert.equal(submitted.res.status, 201);
+    const receipt = JSON.parse(submitted.text);
+    assert.equal(receipt.accepted, true);
+    assert.equal(receipt.reviewQueueStatus, 'DRAFT');
+    assert.equal(receipt.providerWriteOccurred, false);
+    assert.equal(receipt.publication, 'not-authorized');
+    assert.equal(receipt.fcrHandoffId, 'signalloop-' + clean.id);
+  } finally {
+    globalThis.fetch = priorFetch;
+  }
+
 
 
   // Tenant isolation: another user cannot see or act on these.
