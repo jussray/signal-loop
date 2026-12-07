@@ -120,7 +120,7 @@ export interface SignalRow {
   created_at: string;
 }
 
-function signalCard(s: SignalRow): string {
+function signalCard(s: SignalRow, fcrHandoffConfigured: boolean): string {
   const reasons: string[] = JSON.parse(s.reasons || '[]');
   const state = s.decision === 'blocked' ? 'blocked' : s.status === 'draft' ? s.decision : s.status;
   const editable = s.status === 'draft';
@@ -131,7 +131,8 @@ ${reasons.length && s.decision === 'blocked' ? `<ul class="reasons">${reasons.ma
 <div class="actions">${s.status === 'approved' && s.decision !== 'blocked' ? `<button class="btn ghost sm" type="button" data-copy="d-${esc(s.id)}">Copy</button>` : ''}
 <a class="btn ghost sm" href="${esc(s.commit_url)}" target="_blank" rel="noopener noreferrer">Proof</a>
 ${editable && s.decision !== 'blocked' ? `<form method="post" action="/app/signals/${esc(s.id)}/approve"><button class="btn sm" type="submit">Approve</button></form>` : ''}
-${editable ? `<form method="post" action="/app/signals/${esc(s.id)}/reject"><button class="btn ghost sm" type="submit">Reject</button></form>` : ''}</div>
+${editable ? `<form method="post" action="/app/signals/${esc(s.id)}/reject"><button class="btn ghost sm" type="submit">Reject</button></form>` : ''}
+${s.status === 'approved' && s.decision !== 'blocked' && fcrHandoffConfigured ? `<form method="post" action="/app/signals/${esc(s.id)}/handoff" data-testid="fcr-handoff"><button class="btn ghost sm" type="submit">Send to FCR review</button></form>` : ''}</div>
 ${editable ? `<details><summary>Edit draft</summary><form method="post" action="/app/signals/${esc(s.id)}/edit"><textarea name="draft" aria-label="Draft text">${esc(s.draft)}</textarea><p><button class="btn sm" type="submit">Save and re-check</button></p></form></details>` : ''}
 </article>`;
 }
@@ -145,8 +146,9 @@ export function dashboard(opts: {
   filter: string;
   ok: string | null;
   err: string | null;
+  fcrHandoffConfigured?: boolean;
 }): string {
-  const { user, repos, signals, usedThisMonth, onWaitlist, filter } = opts;
+  const { user, repos, signals, usedThisMonth, onWaitlist, filter, fcrHandoffConfigured = false } = opts;
   const p = user.plan;
   const pct = Math.min(100, Math.round((usedThisMonth / p.signalsPerMonth) * 100));
   const atRepoLimit = repos.length >= p.maxRepos;
@@ -168,7 +170,7 @@ ${atRepoLimit ? `<p class="muted" style="font-size:13px">Repo limit reached on $
 ${p.id === 'free' ? `<div class="card" id="upgrade"><h3>Pro · early access</h3><p class="muted" style="font-size:14px">25 repos, 1000 drafts, all 5 channels, autopilot when it ships.</p>${onWaitlist ? '<p><strong>You are on the list.</strong></p>' : '<form method="post" action="/app/upgrade"><button class="btn sm" type="submit">Join early access</button></form>'}</div>` : ''}
 </aside>
 <section><h2 class="section-title" style="margin-top:0">Signals</h2><p class="muted">${filters}</p>
-<div class="stack">${signals.map(signalCard).join('') || `<div class="card"><p>No signals here yet.</p><p class="muted">${repos.length ? 'Open a repo and generate drafts from a commit.' : 'Connect a public repo to start.'}</p></div>`}</div></section></div>`,
+<div class="stack">${signals.map((signal) => signalCard(signal, fcrHandoffConfigured)).join('') || `<div class="card"><p>No signals here yet.</p><p class="muted">${repos.length ? 'Open a repo and generate drafts from a commit.' : 'Connect a public repo to start.'}</p></div>`}</div></section></div>`,
     user,
   );
 }
