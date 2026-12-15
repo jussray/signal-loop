@@ -65,9 +65,31 @@ jobs:
                 return {controls:nodes.length,loginCue:labels.some(x=>/\b(log\s*in|sign\s*in)\b/i.test(x)),signupCue:labels.some(x=>/\b(sign\s*up|create account|register)\b/i.test(x)),passwordField:nodes.some(el=>el.matches('input[type="password"]')),overflow:document.documentElement.scrollWidth > window.innerWidth};
               });
               receipt.checks.push({viewport:name,httpStatus:response?.status() ?? null,bodyNonempty:bodyText.trim().length>0,subscriptionCue:/\b(subscribe|subscription|upgrade|paywall)\b/i.test(bodyText),pageErrors:errors,blockedRequests,...visible});
+              const modules = [
+                ['Inbox','Signal Inbox'], ['Studio','Content Studio'],
+                ['Planner','Experiment Planner'], ['Ledger','Claim Ledger'], ['Queue','Review Queue']
+              ];
+              const navigation = [];
+              for (const [label, heading] of modules) {
+                const row = { module: label, navigationVisible: false, headingVisible: false, overflow: null };
+                try {
+                  const nav = page.getByText(label,{exact:true}).filter({visible:true});
+                  if (await nav.count() === 1) {
+                    row.navigationVisible = true;
+                    await nav.click({timeout:5000});
+                    await page.getByText(heading,{exact:true}).first().waitFor({state:'visible',timeout:5000});
+                    row.headingVisible = true;
+                    row.overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+                  }
+                } catch { /* Individual missing/unresponsive views are reported, not hidden. */ }
+                navigation.push(row);
+              }
+              receipt.checks[receipt.checks.length-1].navigation = navigation;
+              receipt.checks[receipt.checks.length-1].blockedRequestsAfterNavigation = blockedRequests;
+              receipt.checks[receipt.checks.length-1].pageErrorsAfterNavigation = errors;
               await context.close();
             }
-            receipt.classification = receipt.checks.every(x=>x.httpStatus>=200 && x.httpStatus<400 && x.bodyNonempty) ? 'PAGE_OBSERVED_NOT_FEATURE_VERIFIED' : 'INCOMPLETE';
+            receipt.classification = receipt.checks.every(x=>x.httpStatus>=200 && x.httpStatus<400 && x.bodyNonempty && x.navigation.every(n=>n.headingVisible && n.overflow===false) && x.pageErrorsAfterNavigation===0) ? 'NAVIGATION_OBSERVED_NOT_FEATURE_VERIFIED' : 'INCOMPLETE';
           } catch {
             receipt.classification = 'BLOCKED_OR_INCOMPLETE';
             process.exitCode = 1;
@@ -75,5 +97,5 @@ jobs:
             await browser?.close();
             console.log(JSON.stringify(receipt, null, 2));
           }
-          if (receipt.classification !== 'PAGE_OBSERVED_NOT_FEATURE_VERIFIED') process.exitCode = 1;
+          if (receipt.classification !== 'NAVIGATION_OBSERVED_NOT_FEATURE_VERIFIED') process.exitCode = 1;
           JS
