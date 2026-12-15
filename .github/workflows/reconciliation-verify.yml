@@ -1,0 +1,28 @@
+name: SignalLoop reconciliation verification
+on:
+  push:
+    branches: [qa/signal-loop-hosted-probe]
+permissions:
+  contents: read
+jobs:
+  verify-reconciliation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - name: Preserve synthetic browser proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reconciliation-browser-proof
+          path: e2e/artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
