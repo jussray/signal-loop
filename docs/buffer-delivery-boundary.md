@@ -6,7 +6,7 @@ SignalLoop remains the evidence-backed content intelligence and draft system. It
 
 After a SignalLoop draft is human-approved and its truth firewall passes, the server-side `createBufferReviewHandoff` helper creates a deterministic SHA-256 fingerprinted envelope. The envelope binds the signal ID, repository, exact GitHub commit SHA, proof URL, channel, and final text.
 
-The handoff is **not** a publishing authorization. The authenticated SignalLoop app exposes a POST handoff action only when its FCR endpoint and dedicated bearer secret are configured. FCR's `POST /ingest/signalloop-handoffs` independently checks the founder-owned public repository and exact commit, reruns its own channel/content checks, then inserts an unassigned `DRAFT` into the FCR content queue. The FCR row is not assigned to a provider account and has no approval fields.
+The handoff is **not** a publishing authorization. The authenticated SignalLoop app exposes a POST handoff action only when its FCR endpoint and dedicated bearer secret are configured. The intended FCR `POST /ingest/signalloop-handoffs` intake must independently check the founder-owned public repository and exact commit, rerun its own channel/content checks, then insert an unassigned `DRAFT` into the FCR content queue. The FCR row is not assigned to a provider account and has no approval fields.
 
 Before any later provider action, FCR must independently:
 1. Assign an approved business destination and validate its account-specific capabilities.
@@ -19,7 +19,7 @@ A changed text, proof URL, commit, or channel changes the fingerprint. Duplicate
 
 ## Automated review-only intake
 
-Configure `FCR_HANDOFF_URL` to the FCR `/ingest/signalloop-handoffs` endpoint and set `FCR_HANDOFF_TOKEN` as a Cloudflare Worker secret. Configure the same random 32+ character value in FCR as `SIGNAL_LOOP_FCR_INGRESS_TOKEN`. Do not reuse the FSE MCP token. The endpoint is HTTPS-only, uses timing-safe bearer comparison, and fails closed when either side is unconfigured. The SignalLoop UI button is hidden until both local bindings exist. Production activation still requires provisioning the secret in both runtimes and verifying the deployed request/receipt path.
+Configure `FCR_HANDOFF_URL` to the FCR `/ingest/signalloop-handoffs` endpoint and set `FCR_HANDOFF_TOKEN` as a Cloudflare Worker secret. Configure the same random 32+ character value in FCR as `SIGNAL_LOOP_FCR_INGRESS_TOKEN`. Do not reuse the FSE MCP token. The endpoint must be HTTPS-only, use timing-safe bearer comparison, and fail closed when either side is unconfigured. The SignalLoop UI button is hidden until both local bindings exist. Production activation still requires provisioning the secret in both runtimes and verifying the deployed request/receipt path.
 
 ## Buffer CLI
 

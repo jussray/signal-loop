@@ -143,6 +143,7 @@ test('freemium loop: connect repo, limits, generate, firewall, approve, isolatio
 
   assert.equal((await c.req('POST', `/app/signals/${clean.id}/approve`)).res.headers.get('Location'), '/app?ok=approved');
   assert.equal((await env.DB.prepare('SELECT status FROM signals WHERE id = ?').bind(clean.id).first<any>()).status, 'approved');
+
   const handoffResponse = await c.req('GET', `/app/signals/${clean.id}/handoff`);
   assert.equal(handoffResponse.res.status, 200);
   assert.equal(handoffResponse.res.headers.get('Cache-Control'), 'no-store');
@@ -200,6 +201,7 @@ test('freemium loop: connect repo, limits, generate, firewall, approve, isolatio
   await other.req('POST', '/signup', { email: 'other@example.com', password: 'longenough1' });
   assert.equal((await other.req('GET', repoPath)).res.status, 404);
   assert.equal((await other.req('POST', `/app/signals/${clean.id}/reject`)).res.status, 404);
+
   assert.equal((await other.req('GET', `/app/signals/${clean.id}/handoff`)).res.status, 404);
 
   // Usage meter + waitlist.

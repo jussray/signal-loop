@@ -340,7 +340,6 @@ async function signalAction(req: Request, env: Env, user: User, id: string, acti
   return html(V.notFound(user), 404);
 }
 
-
 async function bufferReviewHandoff(env: Env, user: User, id: string): Promise<Response> {
   const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
   const s = await env.DB.prepare(
@@ -522,9 +521,6 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     if (!user) return redirect('/login');
     if (path === '/app' && method === 'GET') return dashboard(url, env, user);
     if (path === '/app/repos' && method === 'POST') return addRepo(req, env, user);
-    const handoffMatch = path.match(/^\/app\/signals\/([0-9a-f-]{36})\/handoff$/);
-    if (handoffMatch && method === 'GET') return bufferReviewHandoff(env, user, handoffMatch[1]!);
-    if (handoffMatch && method === 'POST') return submitBufferReviewHandoff(env, user, handoffMatch[1]!);
     if (path === '/app/upgrade' && method === 'POST') {
       await env.DB.prepare('INSERT OR IGNORE INTO waitlist (user_id, plan, created_at) VALUES (?, ?, ?)').bind(user.id, 'pro', nowIso()).run();
       return redirect('/app?ok=waitlist');
@@ -547,6 +543,9 @@ export async function handle(req: Request, env: Env): Promise<Response> {
         return redirect('/app?ok=repo_deleted');
       }
     }
+    const handoffMatch = path.match(/^\/app\/signals\/([0-9a-f-]{36})\/handoff$/);
+    if (handoffMatch && method === 'GET') return bufferReviewHandoff(env, user, handoffMatch[1]!);
+    if (handoffMatch && method === 'POST') return submitBufferReviewHandoff(env, user, handoffMatch[1]!);
     m = path.match(/^\/app\/signals\/([0-9a-f-]{36})\/(approve|reject|edit)$/);
     if (m && method === 'POST') return signalAction(req, env, user, m[1]!, m[2]!);
   }

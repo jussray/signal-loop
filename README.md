@@ -53,7 +53,7 @@ public repo → commits read server-side (verified receipt: repo + 40-char SHA +
 
 ## Buffer and FCR delivery
 
-SignalLoop builds a deterministic, fingerprinted, **non-authorizing** handoff from an approved draft. `GET /app/signals/:id/handoff` returns the envelope for inspection; authenticated `POST /app/signals/:id/handoff` forwards it to FCR's review-only intake when `FCR_HANDOFF_URL` and the server-only `FCR_HANDOFF_TOKEN` are configured. FCR independently verifies the founder-owned public repository and exact commit, reruns its own content checks, and stores an unassigned `DRAFT` in its review queue. Account selection and FCR founder approval remain required; the transfer never schedules or publishes. Production transfer stays disabled until the dedicated matching secret is provisioned in both runtimes and the deployed path is verified. FCR does not depend on SignalLoop to originate or publish its own content.
+SignalLoop builds a deterministic, fingerprinted, non-authorizing handoff from an approved draft. Authenticated GET and POST /app/signals/:id/handoff inspect or forward the envelope to FCR review-only intake when the dedicated endpoint and server secret are configured. The FCR intake must be deployed and verified independently. Account selection and founder approval remain required; transfer never schedules or publishes.
 
 SignalLoop never stores Buffer credentials and never publishes directly. Its MCP remains read-only. See [Buffer delivery boundary](docs/buffer-delivery-boundary.md) and [Buffer handoff contract](src/core/buffer-handoff.ts).
 

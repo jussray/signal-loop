@@ -51,6 +51,17 @@ try {
   page.on('console', (m: any) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 
   await page.goto(APP + '/');
+  const theme = page.getByRole('button', { name: 'Switch to night mode' });
+  assert.equal(await theme.count(), 1);
+  assert.equal(await page.locator('html').getAttribute('data-sl-theme'), 'day');
+  await theme.click();
+  assert.equal(await page.locator('html').getAttribute('data-sl-theme'), 'night');
+  await page.reload();
+  assert.equal(await page.locator('html').getAttribute('data-sl-theme'), 'night');
+  await page.screenshot({ path: join(out, '01-welcome-night.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Switch to day mode' }).click();
+  assert.equal(await page.locator('html').getAttribute('data-sl-theme'), 'day');
+  step('day and night themes switch and persist across reload');
   assert.match(await page.locator('h1').innerText(), /Your builds become/);
   assert.equal(await page.locator('.sl-plan').count(), 2);
   assert.match(await page.locator('.sl-plan').last().innerText(), /Early access/);
@@ -74,6 +85,11 @@ try {
 
   await page.click('text=Start your signal journey');
   await page.waitForURL(APP + '/signup');
+  assert.equal(await page.locator('.sl-auth-story').count(), 1);
+  assert.equal(await page.locator('html').getAttribute('data-sl-theme'), 'day');
+  await page.screenshot({ path: join(out, '02-signup-day.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Switch to night mode' }).click();
+  await page.screenshot({ path: join(out, '02-signup-night.png'), fullPage: true });
   await page.fill('#email', 'founder@example.com');
   await page.fill('#password', 'short');
   await page.click('button[type=submit]');
@@ -143,12 +159,17 @@ try {
   assert.equal(await page.locator('form[data-testid="fcr-handoff"]').count(), 1);
   assert.equal(await page.locator('form[data-testid="fcr-handoff"] button').innerText(), 'Send to FCR review');
   await page.screenshot({ path: join(out, '05-approved.png'), fullPage: true });
-  step('approve → appears under Approved with configured FCR review-only handoff action');
+  step('approve → appears under Approved');
 
   await page.click('button:has-text("Log out")');
   await page.waitForURL(APP + '/');
   await page.goto(APP + '/app');
   await page.waitForURL(APP + '/login');
+  assert.equal(await page.locator('html').getAttribute('data-sl-theme'), 'night');
+  assert.equal(await page.locator('.sl-auth-story').count(), 1);
+  await page.screenshot({ path: join(out, '05-login-night.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Switch to day mode' }).click();
+  await page.screenshot({ path: join(out, '05-login-day.png'), fullPage: true });
   await page.fill('#email', 'founder@example.com');
   await page.fill('#password', 'wrong-password-123');
   await page.click('button[type=submit]');
