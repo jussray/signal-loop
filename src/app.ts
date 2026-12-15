@@ -9,6 +9,7 @@ import { buildFiveW1H, draftFor, signalScore, type VerifiedCommit } from './core
 import { runFirewall, redactSensitive, sourceSensitiveViolations } from './core/firewall.ts';
 import { evaluateSignal } from './core/policy.ts';
 import * as V from './views.ts';
+import { createBufferReviewHandoff } from './core/buffer-handoff.ts';
 
 const SESSION_DAYS = 30;
 const LOGIN_WINDOW_MIN = 15;
@@ -151,6 +152,7 @@ async function dashboard(url: URL, env: Env, user: User): Promise<Response> {
   const ok = url.searchParams.get('ok') === 'welcome' ? 'Account created. Connect a public repo to start.' : msg(url, 'ok');
   return html(V.dashboard({
     user, repos, signals: displaySignals, usedThisMonth: await usedThisMonth(env, user.id), onWaitlist: !!wl, filter: status, ok, err: msg(url, 'err'),
+    fcrHandoffConfigured: Boolean(env.FCR_HANDOFF_URL?.trim() && (env.FCR_HANDOFF_TOKEN?.trim().length ?? 0) >= 32),
   }));
 }
 
@@ -338,6 +340,155 @@ async function signalAction(req: Request, env: Env, user: User, id: string, acti
   return html(V.notFound(user), 404);
 }
 
+async function bufferReviewHandoff(env: Env, user: User, id: string): Promise<Response> {
+  const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+  const s = await env.DB.prepare(
+    `SELECT s.id, s.channel, s.draft, s.commit_sha, s.commit_url, s.five_w1h, s.decision, s.status,
+            r.full_name, r.never_claim, r.never_expose
+     FROM signals s JOIN repos r ON r.id = s.repo_id AND r.user_id = s.user_id
+     WHERE s.id = ? AND s.user_id = ?`,
+  ).bind(id, user.id).first<Record<string, string>>();
+  if (!s || typeof s.id !== 'string' || s.id !== id) return Response.json({ error: 'signal not found' }, { status: 404, headers });
+  if (s.status !== 'approved' || s.decision === 'blocked') {
+    return Response.json({ error: 'signal must be approved before handoff', publication: 'not-authorized' }, { status: 409, headers });
+  }
+
+  const channel = s.channel as Channel;
+  if (!(CHANNELS as readonly string[]).includes(channel) || !user.plan.channels.includes(channel)) {
+    return Response.json({ error: 'channel is not authorized by the current plan', publication: 'not-authorized' }, { status: 409, headers });
+  }
+
+  let commit: VerifiedCommit;
+  try {
+    commit = await getCommit(env, s.full_name!, s.commit_sha!);
+  } catch {
+    return Response.json({ error: 'source proof could not be revalidated', publication: 'not-authorized' }, { status: 503, headers });
+  }
+  const sourceCommitSha = commit.sha;
+  const proofUrl = commit.url;
+  const repository = commit.repository;
+  if (typeof sourceCommitSha !== 'string' || sourceCommitSha !== s.commit_sha ||
+      typeof proofUrl !== 'string' || proofUrl !== s.commit_url ||
+      typeof repository !== 'string' || repository !== s.full_name) {
+    return Response.json({ error: 'source proof no longer matches the approved signal', publication: 'not-authorized' }, { status: 409, headers });
+  }
+
+  const repoRules = {
+    neverClaim: JSON.parse(s.never_claim || '[]') as string[],
+    neverExpose: JSON.parse(s.never_expose || '[]') as string[],
+  };
+  const firewallViolations = [
+    ...runFirewall(s.draft!, channel, repoRules),
+    ...sourceSensitiveViolations(commit.message),
+    ...runFirewall(commit.message, 'linkedin', { neverClaim: [], neverExpose: repoRules.neverExpose })
+      .filter((violation) => violation === 'never-expose term present'),
+  ];
+  if (!s.draft!.includes(proofUrl)) firewallViolations.push('draft must keep the exact proof link');
+  const checked = evaluateSignal(
+    {
+      repository,
+      channel,
+      proofUrl,
+      sourceCommitSha,
+      fiveW1h: JSON.parse(s.five_w1h!),
+      evidenceReceipt: { verified: true, provider: 'github', repository,
+        sourceCommitSha, proofUrl },
+    },
+    { connectedRepositories: await connectedRepos(env, user), grant: null, firewallViolations },
+  );
+  if (checked.decision === 'blocked') {
+    return Response.json({ error: 'current evidence or firewall policy blocks this handoff', publication: 'not-authorized' }, { status: 409, headers });
+  }
+
+  const handoff = await createBufferReviewHandoff({
+    signalId: id,
+    status: 'approved',
+    decision: checked.decision,
+    repository,
+    sourceCommitSha,
+    proofUrl,
+    channel,
+    text: s.draft!,
+    firewallViolations,
+  });
+  return Response.json(handoff, { status: 200, headers });
+}
+
+
+async function submitBufferReviewHandoff(env: Env, user: User, id: string): Promise<Response> {
+  const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+  const endpoint = env.FCR_HANDOFF_URL?.trim() ?? '';
+  const token = env.FCR_HANDOFF_TOKEN?.trim() ?? '';
+  if (!endpoint || token.length < 32) {
+    return Response.json({ error: 'FCR review intake is not configured', publication: 'not-authorized' }, { status: 503, headers });
+  }
+
+  let target: URL;
+  try {
+    target = new URL(endpoint);
+    if (target.protocol !== 'https:' || target.username || target.password || target.search || target.hash) {
+      throw new Error('invalid FCR endpoint');
+    }
+  } catch {
+    return Response.json({ error: 'FCR review intake endpoint is invalid', publication: 'not-authorized' }, { status: 503, headers });
+  }
+
+  const handoffResponse = await bufferReviewHandoff(env, user, id);
+  if (!handoffResponse.ok) return handoffResponse;
+  const handoff = await handoffResponse.json();
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(target.toString(), {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(handoff),
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    return Response.json({ error: 'FCR review intake could not be reached', publication: 'not-authorized' }, { status: 502, headers });
+  }
+
+  let receipt: Record<string, unknown>;
+  try {
+    const parsed: unknown = await upstream.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('invalid response');
+    receipt = parsed as Record<string, unknown>;
+  } catch {
+    return Response.json({ error: 'FCR returned an invalid review receipt', publication: 'not-authorized' }, { status: 502, headers });
+  }
+
+  if (!upstream.ok ||
+      receipt.accepted !== true ||
+      receipt.reviewQueueStatus !== 'DRAFT' ||
+      receipt.providerWriteOccurred !== false ||
+      receipt.publication !== 'not-authorized' ||
+      typeof receipt.id !== 'string') {
+    return Response.json(
+      { error: 'FCR did not accept the review handoff', publication: 'not-authorized' },
+      { status: upstream.status === 409 ? 409 : 502, headers },
+    );
+  }
+
+  const duplicate = receipt.duplicate === true;
+  return Response.json({
+    contract: 'signalloop/fcr-buffer-review-handoff@v1',
+    accepted: true,
+    duplicate,
+    fcrHandoffId: receipt.id,
+    reviewQueueStatus: 'DRAFT',
+    accountSelectionRequired: true,
+    founderApprovalRequired: true,
+    providerWriteOccurred: false,
+    publication: 'not-authorized',
+  }, { status: duplicate ? 200 : 201, headers });
+}
+
 // ---------- router ----------
 
 export async function handle(req: Request, env: Env): Promise<Response> {
@@ -392,6 +543,9 @@ export async function handle(req: Request, env: Env): Promise<Response> {
         return redirect('/app?ok=repo_deleted');
       }
     }
+    const handoffMatch = path.match(/^\/app\/signals\/([0-9a-f-]{36})\/handoff$/);
+    if (handoffMatch && method === 'GET') return bufferReviewHandoff(env, user, handoffMatch[1]!);
+    if (handoffMatch && method === 'POST') return submitBufferReviewHandoff(env, user, handoffMatch[1]!);
     m = path.match(/^\/app\/signals\/([0-9a-f-]{36})\/(approve|reject|edit)$/);
     if (m && method === 'POST') return signalAction(req, env, user, m[1]!, m[2]!);
   }
