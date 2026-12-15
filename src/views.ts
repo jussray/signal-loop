@@ -46,14 +46,73 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px 8px
 .score{font:600 13px var(--mono)}.chk{display:inline-flex;gap:4px;align-items:center;margin-right:10px;font-weight:400;font-size:13px}
 details summary{cursor:pointer;font-size:14px;color:var(--muted)}
 footer{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);font-size:14px}
-` + BRAND_CSS + GLOBAL_SHELL_CSS;
+` + BRAND_CSS + GLOBAL_SHELL_CSS + String.raw`
+/* Dual-neon design: shared, accessible theme control and cinematic account gateway. */
+.sl-theme-rail{position:relative;z-index:25;display:flex;justify-content:flex-end;align-items:center;gap:12px;padding:8px clamp(16px,4vw,48px);background:var(--paper);border-bottom:1px solid var(--line)}
+.sl-theme-button{display:inline-flex;align-items:center;gap:9px;min-height:36px;padding:6px 13px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:650 12px var(--sans);cursor:pointer}
+.sl-theme-button:focus-visible{outline:3px solid #7653e8;outline-offset:3px}.sl-theme-icon{font-size:16px;line-height:1}
+.sl-auth-gateway{display:grid;grid-template-columns:1.08fr 1fr;gap:0;overflow:hidden;min-height:560px;margin:clamp(24px,6vw,76px) auto;border:1px solid var(--line);border-radius:30px;background:var(--card);box-shadow:0 24px 80px #29235b33}
+.sl-auth-story{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;min-width:0;padding:clamp(24px,5vw,56px);color:#fff;background:linear-gradient(180deg,#10102d22,#0a0a2acb 68%,#0a0a2a),url('/assets/signal-world.webp') center/cover no-repeat}
+.sl-auth-story:before{content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 70% 24%,#6c4bff50,transparent 62%)}
+.sl-auth-story .sl-auth-mark{font:normal 78px/.8 Georgia,serif;color:#bdeaff;text-shadow:0 0 30px #a66aff;margin-bottom:28px}
+.sl-auth-kicker{font:700 11px/1.5 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:#c7e6ff}
+.sl-auth-story h2{font:800 clamp(28px,4vw,47px)/1.06 var(--sans);letter-spacing:-.055em;margin:14px 0}.sl-auth-story p{color:#e7dfff;max-width:36ch;margin:0 0 14px}
+.sl-auth-track{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;font:650 12px var(--sans)}.sl-auth-track span{border:1px solid #bfb1ff80;border-radius:99px;padding:7px 12px;background:#14123b9c}
+.sl-auth-gateway .auth{width:100%;max-width:440px;margin:auto;padding:clamp(24px,5vw,48px)}
+.sl-auth-gateway .auth h1{font:800 clamp(30px,4vw,40px)/1.08 var(--sans);letter-spacing:-.05em}.sl-auth-gateway .auth .btn{width:100%;border-radius:14px;min-height:48px}
+.sl-auth-gateway input{min-height:48px}.sl-auth-gateway .auth a{font-weight:650}
+html[data-sl-theme=day]{color-scheme:light;--paper:#f4f7ff;--card:#ffffff;--ink:#182243;--muted:#51607b;--line:#ccd4e8;--accent:#6540cc;--accent-ink:white;--ok:#08745e;--warn:#805007;--bad:#a82250}
+html[data-sl-theme=day] body:not(.sl-welcome){--paper:#f4f7ff;--card:#fff;--ink:#182243;--muted:#51607b;--line:#ccd4e8;--accent:#6540cc;--accent-ink:white;--ok:#08745e;--warn:#805007;--bad:#a82250;background:radial-gradient(ellipse at 85% 6%,#d0bfff88,transparent 38%),radial-gradient(ellipse at 4% 50%,#9ee9ff44,transparent 42%),linear-gradient(135deg,#f8faff,#eef3ff);color:var(--ink)}
+html[data-sl-theme=day] body:not(.sl-welcome) header.top{background:#ffffffc9;border-color:var(--line)}
+html[data-sl-theme=day] body:not(.sl-welcome) .brand{color:var(--ink)}
+html[data-sl-theme=day] body:not(.sl-welcome) .btn{background:linear-gradient(115deg,#6934c8,#4058ce);border-color:#694ac1;color:#fff}
+html[data-sl-theme=day] body:not(.sl-welcome) .btn.ghost{background:#ffffffcc;color:#362070;box-shadow:none}
+html[data-sl-theme=day] body:not(.sl-welcome) .card,html[data-sl-theme=day] body:not(.sl-welcome) .receipt{background:linear-gradient(150deg,#fff,#f3f6ff);border-color:#c8d3eb;box-shadow:0 12px 38px #575a9a16}
+html[data-sl-theme=day] body:not(.sl-welcome) input,html[data-sl-theme=day] body:not(.sl-welcome) textarea{background:#fbfcff;color:var(--ink);border-color:#bcc8e1}
+html[data-sl-theme=day] body:not(.sl-welcome) nav a:hover{color:#6844d2}
+html[data-sl-theme=day] .sl-dash-intro{background:linear-gradient(115deg,#fff,#e4e4ff 70%,#d6f5ff);border-color:#b8b5eb;box-shadow:0 12px 38px #6764a422}
+html[data-sl-theme=day] .sl-dash-intro p{color:#4a5275}html[data-sl-theme=day] .sl-dash-mark{color:#694ac9;text-shadow:0 0 24px #ae93ff}
+html[data-sl-theme=day] .sl-dash-steps span{background:#ffffffc9;border-color:#c7cae9;color:#3a4373}
+html[data-sl-theme=day] .sl-app{--sl-bg:#eef3ff;--sl-paper:#182243;--sl-pale:#4b5677;--sl-line:#b9c6e8;--sl-shadow:0 18px 58px #59588c29;color:var(--sl-paper)}
+html[data-sl-theme=day] .sl-world{background:linear-gradient(180deg,#eaf4ff66,#f3f4ffc9 58%,#eef3ff),url('/assets/signal-world.webp') center top/cover no-repeat}
+html[data-sl-theme=day] .sl-world:after{background:radial-gradient(ellipse at 76% 30%,transparent,#e8efff66)}
+html[data-sl-theme=day] .sl-nav{background:#ffffffc9;border-color:#b5c0e6}
+html[data-sl-theme=day] .sl-nav-links a:not(.sl-btn){color:#243057}
+html[data-sl-theme=day] .sl-menu{background:#e5eaff;color:#38276c}
+html[data-sl-theme=day] .sl-hero:before{background:linear-gradient(90deg,#f7fafff5,#f6f8ffe8 36%,#f5f7ff33 72%),linear-gradient(0deg,#eef3ff,transparent 32%)}
+html[data-sl-theme=day] .sl-hero-copy{text-shadow:none}
+html[data-sl-theme=day] .sl-eyebrow,html[data-sl-theme=day] .sl-pill{color:#4d3099;background:#f0eaff;border-color:#c2a9ec}
+html[data-sl-theme=day] .sl-gradient{background-image:linear-gradient(90deg,#195ea8,#6942c8 58%,#a32e93);filter:none}
+html[data-sl-theme=day] .sl-btn{background:linear-gradient(110deg,#7534d1,#4659d4 70%,#256ab5);box-shadow:0 8px 25px #8564de33}
+html[data-sl-theme=day] .sl-btn--outline{background:#fff;color:#443187!important;box-shadow:none;border-color:#b6a6e7}
+html[data-sl-theme=day] .sl-hero p,html[data-sl-theme=day] .sl-heading p,html[data-sl-theme=day] .sl-bar p,html[data-sl-theme=day] .sl-step p,html[data-sl-theme=day] .sl-masonry p,html[data-sl-theme=day] .sl-plan p,html[data-sl-theme=day] .sl-plan ul,html[data-sl-theme=day] .sl-plan .sl-plan-price small,html[data-sl-theme=day] .sl-choice-explainer,html[data-sl-theme=day] .sl-truth-lines span small,html[data-sl-theme=day] .sl-proof-line small,html[data-sl-theme=day] .sl-hint{color:#455577}
+html[data-sl-theme=day] .sl-hero-note,html[data-sl-theme=day] .sl-empty{color:#455577!important}
+html[data-sl-theme=day] .sl-glass{background:linear-gradient(145deg,#ffffffeb,#eef2ffe8);border-color:#c4cdea;box-shadow:var(--sl-shadow)}
+html[data-sl-theme=day] .sl-proof-line{background:#f8faff;border-color:#c6d2eb}html[data-sl-theme=day] .sl-proof-line .sl-status{color:#08745e}
+html[data-sl-theme=day] .sl-companion{color:#243057;background:linear-gradient(145deg,#fff,#e8e3ff);border-color:#bcb6df}
+html[data-sl-theme=day] .sl-companion[aria-pressed=true]{background:linear-gradient(145deg,#fff,#dcd5ff);border-color:#8c64dc;box-shadow:0 0 0 2px #8761d950,0 0 22px #a472e840}
+html[data-sl-theme=day] .sl-companion-role{color:#4f507d}html[data-sl-theme=day] .sl-check{color:#08745e}
+html[data-sl-theme=day] .sl-audio{background:#f8f8ff;color:#4b348d;border-color:#bba9e7;box-shadow:0 6px 20px #6759b522}
+html[data-sl-theme=day] .sl-theme-rail{background:#ffffffd9}
+html[data-sl-theme=night]{color-scheme:dark;--paper:#0b0d2b;--card:#17163a;--ink:#f6eeff;--muted:#bcb2d9;--line:#62528b}
+@media(max-width:680px){.sl-auth-gateway{grid-template-columns:1fr;margin:18px 0;min-height:0;border-radius:22px}.sl-auth-story{min-height:235px;padding:24px;background-image:linear-gradient(180deg,#10102d18,#0a0a2adb),url('/assets/signal-world-mobile.webp')}.sl-auth-story .sl-auth-mark{font-size:47px;margin-bottom:12px}.sl-auth-story h2{font-size:30px}.sl-auth-story p{font-size:14px;margin:0}.sl-auth-track{margin-top:12px}.sl-auth-gateway .auth{padding:25px 20px}html[data-sl-theme=day] .sl-nav-links{background:#f9fafff5}html[data-sl-theme=day] .sl-world{background:linear-gradient(180deg,#edf5ff44,#f3f4ffda 60%,#eef3ff),url('/assets/signal-world-mobile.webp') center top/cover no-repeat}html[data-sl-theme=day] .sl-hero-art{background:linear-gradient(180deg,transparent 70%,#f6f8ff),url('/assets/signal-world-mobile.webp') center 34%/cover no-repeat}html[data-sl-theme=day] .sl-hero-copy{background:linear-gradient(180deg,#f6f8ff,#eef3ffec)}}
+@media(prefers-reduced-motion:reduce){.sl-theme-button,.sl-auth-gateway *{transition:none!important;animation:none!important}}
+`;
 
 export const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="loop" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#bc70ff"/><stop offset=".55" stop-color="#7b92ff"/><stop offset="1" stop-color="#61edff"/></linearGradient></defs><rect width="48" height="48" rx="13" fill="#121138"/><text x="24" y="34" font-size="39" text-anchor="middle" font-family="Georgia" fill="url(#loop)">∞</text></svg>`;
 
 export const JS = `
 document.addEventListener('click',function(e){var b=e.target.closest('[data-copy]');if(!b)return;var el=document.getElementById(b.getAttribute('data-copy'));if(!el)return;navigator.clipboard.writeText(el.innerText).then(function(){var t=b.textContent;b.textContent='Copied';setTimeout(function(){b.textContent=t},1200)})});
 document.addEventListener('submit',function(e){var m=e.target.getAttribute('data-confirm');if(m&&!confirm(m))e.preventDefault()});
-` + BRAND_JS;
+` + BRAND_JS + String.raw`
+(function(){
+ var root=document.documentElement,button=document.querySelector('[data-sl-theme-toggle]');
+ if(!button)return;
+ var mode='day';try{if(localStorage.getItem('sl-appearance')==='night')mode='night'}catch(e){}
+ function apply(){root.setAttribute('data-sl-theme',mode);button.setAttribute('aria-pressed',mode==='night'?'true':'false');button.setAttribute('aria-label',mode==='night'?'Switch to day mode':'Switch to night mode');button.querySelector('.sl-theme-icon').textContent=mode==='night'?'☾':'☀';button.querySelector('.sl-theme-label').textContent=mode==='night'?'Night neon':'Day neon';}
+ apply();button.addEventListener('click',function(){mode=mode==='day'?'night':'day';apply();try{localStorage.setItem('sl-appearance',mode)}catch(e){}});
+})();
+`;
 
 export interface ViewUser {
   email: string;
@@ -68,7 +127,7 @@ export function layout(title: string, body: string, user: ViewUser | null = null
   const frame = fullscreen ? body : `<header class="top"><div class="wrap"><a class="brand" href="/">∞ Signal<b>·</b>Loop</a><nav>${nav}</nav></div></header>
 <main class="wrap">${body}</main>
 <footer><div class="wrap">Signal Loop · every post backed by a commit · <a href="/#how">How it works</a></div></footer>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0d2b"><title>${esc(title)}</title><link rel="stylesheet" href="/style.css"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="description" content="Signal Loop turns verified GitHub commits into evidence-backed social drafts with a truth firewall and human approval."></head><body class="${fullscreen ? 'sl-welcome' : ''}">${frame}<script src="/app.js"></script></body></html>`;
+  return `<!doctype html><html lang="en" data-sl-theme="day"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0d2b"><title>${esc(title)}</title><link rel="stylesheet" href="/style.css"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="description" content="Signal Loop turns verified GitHub commits into evidence-backed social drafts with a truth firewall and human approval."></head><body class="${fullscreen ? 'sl-welcome' : ''}"><div class="sl-theme-rail"><button class="sl-theme-button" data-sl-theme-toggle type="button" aria-pressed="false" aria-label="Switch to night mode"><span class="sl-theme-icon" aria-hidden="true">☀</span><span class="sl-theme-label">Day neon</span></button></div>${frame}<script src="/app.js"></script></body></html>`;
 }
 
 export function flash(kind: 'err' | 'ok', msg: string | null): string {
@@ -90,14 +149,14 @@ export function authPage(mode: 'signup' | 'login', error: string | null, email =
   const isSignup = mode === 'signup';
   return layout(
     isSignup ? 'Create your account · Signal Loop' : 'Log in · Signal Loop',
-    `<div class="auth"><h1>${isSignup ? 'Start free' : 'Welcome back'}</h1><p class="muted">${isSignup ? 'Free plan: 1 repo, 30 drafts a month. No card.' : 'Log in to your signal queue.'}</p>
+    `<div class="sl-auth-gateway"><section class="sl-auth-story" aria-label="Signal Loop story"><span class="sl-auth-mark" aria-hidden="true">∞</span><span class="sl-auth-kicker">THE PROOF-FIRST CREATOR STUDIO</span><h2>Make your work impossible to overlook.</h2><p>Turn what you actually build into stories worth sharing. Real evidence. Clear signals. Your voice.</p><div class="sl-auth-track" aria-label="Workflow"><span>01 · Discover</span><span>02 · Verify</span><span>03 · Create</span></div></section><div class="auth"><h1>${isSignup ? 'Start free' : 'Welcome back'}</h1><p class="muted">${isSignup ? 'Free plan: 1 repo, 30 drafts a month. No card.' : 'Log in to your signal queue.'}</p>
 ${flash('err', error)}
 <form method="post" action="/${mode}" novalidate>
 <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required value="${esc(email)}">
 <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${isSignup ? 'new-password' : 'current-password'}" required minlength="10">
 ${isSignup ? '<p class="muted" style="font-size:13px;margin:6px 0 0">At least 10 characters.</p>' : ''}
 <p style="margin-top:20px"><button class="btn" type="submit">${isSignup ? 'Create account' : 'Log in'}</button></p></form>
-<p class="muted">${isSignup ? 'Already have an account? <a href="/login">Log in</a>' : 'New here? <a href="/signup">Create an account</a>'}</p></div>`,
+<p class="muted">${isSignup ? 'Already have an account? <a href="/login">Log in</a>' : 'New here? <a href="/signup">Create an account</a>'}</p></div></div>`,
   );
 }
 
