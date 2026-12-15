@@ -1,0 +1,29 @@
+name: Transfer verified SignalLoop release bundle
+on:
+  push:
+    branches: [ops/verified-worker-release]
+    paths: ['.github/workflows/verified-worker-release.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  transfer:
+    if: github.repository == 'jussray/signal-loop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify exact main artifact and preserve as Git blob
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/jussray/signal-loop/git/ref/heads/main --jq .object.sha)" = d149c920258029528007aa6c6f17e5a4facc4c71
+          test "$(gh api repos/jussray/signal-loop/actions/runs/49559406145 --jq .conclusion)" = success
+          test "$(gh api repos/jussray/signal-loop/actions/runs/49559406145 --jq .head_sha)" = d149c920258029528007aa6c6f17e5a4facc4c71
+          gh api repos/jussray/signal-loop/actions/artifacts/16889496167/zip > bundle.zip
+          echo 'c248c884c132f0290477d5f356796a477a2d7beddb035aca7b135d757c4bb7eb  bundle.zip' | sha256sum --check
+          unzip -p bundle.zip worker.js > worker.js
+          echo 'd3862bfabaac68f73e641dcc6fccf4af5be2b77d3161fc578a7ae21b2d691d44  worker.js' | sha256sum --check
+          python3 -c 'import json,base64;print(json.dumps({"encoding":"base64","content":base64.b64encode(open("worker.js","rb").read()).decode()}))' > blob.json
+          gh api -X POST repos/jussray/signal-loop/git/blobs --input blob.json --jq .sha | tee blob-sha.txt
+          test "$(cat blob-sha.txt)" = 6712e104e75ab3e781de6440a3d7ba6b8977471e
