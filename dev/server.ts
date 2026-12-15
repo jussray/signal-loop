@@ -14,6 +14,8 @@ const env = {
   DB: createD1(process.env.DB_FILE || ':memory:', join(root, 'migrations')),
   GITHUB_TOKEN: process.env.GITHUB_TOKEN,
   GITHUB_API_BASE: process.env.GITHUB_API_BASE,
+  FCR_HANDOFF_URL: process.env.FCR_HANDOFF_URL,
+  FCR_HANDOFF_TOKEN: process.env.FCR_HANDOFF_TOKEN,
 };
 const port = Number(process.env.PORT || 8787);
 

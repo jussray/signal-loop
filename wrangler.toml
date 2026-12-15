@@ -3,6 +3,10 @@ main = "src/worker.ts"
 compatibility_date = "2026-10-06"
 workers_dev = true
 
+# Review-only integration; remains disabled until the dedicated secret is provisioned.
+[vars]
+FCR_HANDOFF_URL = "https://api.foundercontrolroom.org/ingest/signalloop-handoffs"
+
 # Provisioned SignalLoop production D1; migration receipts verified before binding.
 [[d1_databases]]
 binding = "DB"

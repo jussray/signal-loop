@@ -19,4 +19,7 @@ export interface Env {
   GITHUB_TOKEN?: string;
   /** Test seam only. Defaults to https://api.github.com. */
   GITHUB_API_BASE?: string;
+  /** Optional server-to-server FCR review-only handoff. Never exposed to the browser. */
+  FCR_HANDOFF_URL?: string;
+  FCR_HANDOFF_TOKEN?: string;
 }
