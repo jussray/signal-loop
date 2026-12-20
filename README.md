@@ -2,7 +2,7 @@
 
 ## Current source evidence — 2026-12-20
 
-**Current main:** `310d603a134ed9726112ff3583533a6666e85d4e`. Exact-main `Verify SignalLoop MCP and SaaS` passed.
+**Application-code commit audited:** `310d603a134ed9726112ff3583533a6666e85d4e`. This README status addition is documentation-only. Exact-main `Verify SignalLoop MCP and SaaS` passed.
 
 The checked source includes a deterministic, read-only MCP contract and a candidate proof-first SaaS flow. The README's own runtime boundary controls: no deployed Worker/MCP exact-head proof is established here, Buffer/FCR handoff requires independent live endpoint and secret proof, and autoposting is not built. Drafts and handoffs do not schedule or publish content.
 
